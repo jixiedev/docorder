@@ -1,0 +1,10 @@
+{
+  "type": "fanout",
+  "class": "primary:SplitGoldenMetric",
+  "fingerprint": {
+    "record": {
+      "{model_home}/{db}/{model}.sql": "",
+      "{model_home}/{db}/{model}.yml": ""
+    }
+  }
+}

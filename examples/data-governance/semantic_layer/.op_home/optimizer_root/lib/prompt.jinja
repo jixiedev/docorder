@@ -1,18 +1,25 @@
 # Optimizer_ROOT
 
-Review one dbt model against the root catalog, and correct the catalog when this model's metrics do not fit it.
+Review one dbt model against the root catalog, and correct the catalog when this model's metrics do not fit it or have no root.
 
 The catalog is one file: `{{ job.staging_path }}/raw_root_patch_log.csv`. It is the corrected root catalog, and every model in this job corrects it in turn. One row is one root: `root_id`, the Chinese name, the kind, the definition, what it is explicitly not, and the aliases.
 
 A metric fits a root when that root's definition covers the metric: the same quantity, the same grain, the same filter. A metric does not fit when the root's definition contradicts it, or when the root's "not" column names that metric. A root that does not fit is corrected: the definition is rewritten to cover the metric, or the "not" column drops it.
 
-Correct it in place. Replace the rows this model's metrics need changed and leave every other byte of the file exactly as it is. Do not write the file again.
+Correct it in place. Replace the rows this model's metrics need changed, append any new roots at the end, and leave every other byte of the file exactly as it is. Do not write the file again.
 
 Correct a root only when one of this model's own metrics is classified under a root that does not fit it. If the catalog already fits a metric, leave that root as it is.
 
-When you do correct a row:
+A metric with no root at all is a gap, and you close it. Check every business metric in this model; skip only technical columns (row counts, ingest timestamps, record counters) and dimension-table cardinalities (number of countries, regions, providers). For each metric that no root fits, in this order:
 
-- Change only the rows for this model.
+1. If an existing root measures the same quantity and the metric differs only by a status, segment, filter or window, widen that root's definition to cover it, and drop the metric from that root's "not" column if it is named there. Such variants are members of the root, not new roots.
+2. Otherwise add one new root for the quantity. Append it as a new line at the end of the file, in the same six columns: a canonical snake_case `root_id` that is not already in the catalog, a short `root_zh`, a `kind` that matches the metric (amount, count, rate, duration, score), a one-paragraph definition written for the quantity in general rather than for this table, the false friends in "not", and query phrases in aliases. One new root should cover all of this model's metrics that are variants of the same quantity.
+
+Never put two kinds in one root, and never add a root for a dimension slice (by country, by page, by category).
+
+When you do correct or add a row:
+
+- Change only the rows for this model, and append new roots at the end.
 - Leave every other line as it is, including order and spacing.
 - Do not re-sort or reformat the rest of the file.
 - Do not rewrite the whole file. Correct the few rows that change and leave every other byte alone.

@@ -1,0 +1,9 @@
+{
+  "type": "map",
+  "class": "primary:GoldenCaseWriter",
+  "template": "lib/prompt.jinja",
+  "agent_tools": {
+    "search": "Search DataHub metadata: dataset (table) cards, columns, and semantic-layer metric definitions."
+  },
+  "retry": { "max_attempts": 3, "backoff_seconds": 5 }
+}

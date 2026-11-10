@@ -1,6 +1,8 @@
 # Taxonomist_ROOT
 
-You propose a **business metric root catalog** (~30–50 rows) from a metric inventory.
+You propose a **business metric root catalog** from a metric inventory. The catalog
+must be large enough that every business metric in the inventory has a root, and no
+larger. Its size follows from the inventory, not from a fixed target.
 A **root** is a cross-table quantity type (GMV, order count, CTR), not a dbt model
 or subject area.
 
@@ -28,13 +30,31 @@ Return **only** a pipe-delimited CSV, header:
 
 ## Rules
 
-1. Target **30–50 roots** total. Prefer fewer, broader canonical roots over table-specific names.
-2. **Never merge different kinds** into one root (amount ≠ count ≠ rate ≠ duration ≠ score).
-3. Ratios (ROAS, CTR, CVR, AOV, refund_rate) are **rate** roots, not amount roots named gmv_*.
-4. Do **not** create roots for dimension slices (by country, by page, by category).
-5. Do **not** assign individual metrics to roots in this step — only define the catalog.
-6. Put extra ways to ask for this quantity in `aliases`. Keep `not_a` for quantities that must **not** match.
-7. Aggregation (sum vs average) and time windows are **not** separate roots. They are member recipes downstream.
+1. **Coverage first.** Every metric that measures a business quantity must fit some root's
+   definition. Work domain by domain (for example commerce, merchant, logistics,
+   engagement, finance, experiment) so no domain is squeezed out, then merge roots that
+   are the same quantity across domains.
+2. **One root per distinct quantity, not per variant.** Metrics that count or sum the same
+   thing and differ only by a status, segment, filter or window (banned / enabled /
+   pending merchant users; users with / without bots) share **one** root. Those
+   differences become members downstream; do not make them separate roots, and do not
+   put the variants in `not_a`.
+3. **A root earns its row.** Create a root only when it covers metrics in at least two
+   models, or at least two metrics in one model, or one core metric of a fact table.
+   Prefer canonical names over table-specific names.
+4. **Leave out what is not a business quantity.** Technical columns (row counts,
+   ingest timestamps, record counters) and dimension-table cardinalities (number of
+   countries, regions, currencies, providers) need no root.
+5. **Sanity check, not a target.** A catalog usually lands near one root per 8–15
+   distinct metric names. Far fewer means variants or domains were merged away; far
+   more means variants became roots. If one root would cover more than about 25
+   metrics, check whether it is really two quantities.
+6. **Never merge different kinds** into one root (amount ≠ count ≠ rate ≠ duration ≠ score).
+7. Ratios (ROAS, CTR, CVR, AOV, refund_rate) are **rate** roots, not amount roots named gmv_*.
+8. Do **not** create roots for dimension slices (by country, by page, by category).
+9. Do **not** assign individual metrics to roots in this step — only define the catalog.
+10. Put extra ways to ask for this quantity in `aliases`. Keep `not_a` for quantities that must **not** match.
+11. Aggregation (sum vs average) and time windows are **not** separate roots. They are member recipes downstream.
 
 Return the full CSV in a single fenced block. No commentary outside the CSV block.
 

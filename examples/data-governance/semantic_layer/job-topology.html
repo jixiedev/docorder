@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>semantic_layer · 算子流水线</title>
+  <title>semantic_layer · operator pipeline</title>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -30,14 +30,17 @@
 <body>
   <div class="frame">
     <p class="eyebrow">Architecture · docorder semantic_layer</p>
-    <h1>21 个算子，一条链</h1>
+    <h1>21 operators, one chain</h1>
     <p class="caption">
-      四个 job 串起来看就是这样。上游 dbt model 的 <code>.sql</code> 与 <code>.yml</code> 进，
-      词根表、词根成员表、指标成员归属 JSON 出。每个方框左边是算子身份与类型色，右边是这个算子
-      干什么；右上角黑点表示该算子会调大模型。
-      <b>链上三处紫色虚线带是 <code>.staging/</code> 交接点</b>：job 之间不共享内存，
-      数据必须写进磁盘再读回来，引擎的失效传播看不见这条边。
-      图里不带任何数量——当前只是跑一个 sample，模型数、词根数和调用次数都会随数据量变。
+      The four jobs laid end to end. Upstream dbt model <code>.sql</code> and <code>.yml</code>
+      go in; a root table, a root-member table, and a metric-to-member assignment JSON come out.
+      Each box shows the operator identity and type color on the left, and what it does on the
+      right; a black dot in the upper-right means that operator calls an LLM.
+      <b>The three purple dashed bands on the chain are <code>.staging/</code> handoffs</b>:
+      jobs do not share memory, so data must be written to disk and read back — the engine’s
+      invalidation graph cannot see that edge.
+      The diagram carries no counts — this is a sample run; model, root, and call counts all
+      scale with the data.
     </p>
 
     <div class="legend">

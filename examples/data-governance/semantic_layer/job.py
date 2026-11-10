@@ -11,11 +11,9 @@ from docorder.core.runner import execute
 
 JOB_ROOT = Path(__file__).resolve().parent
 load_dotenv(JOB_ROOT / ".env")
-# .env 里没有写 DOCORDER_HOMES 时，用本目录下的 .op_home。
+# Fall back to ./.op_home when DOCORDER_HOMES is unset in .env.
 os.environ.setdefault("DOCORDER_HOMES", str(JOB_ROOT / ".op_home"))
 
-DEFAULT_MODEL_HOME = "/Users/jixie/wbox/data-governance/semantic_layer/models/hive"
-# DEFAULT_MODEL_HOME = "/Users/cdpac/wbox/data-governance/semantic_layer/models/hive"
 CURSOR_TOOL = {
     "name": "cursor",
     "run": [
@@ -32,8 +30,9 @@ CURSOR_TOOL = {
     ],
     "prompt": "stdin",
 }
-# MiniMax 用本机的 MiniMax Code 客户端：提示词从标准输入进来，客户端在工作目录里
-# 自己读文件、改文件，跑完把答案打到标准输出。工具循环、权限和重试都归客户端管。
+# MiniMax Code client on this machine: prompt on stdin, client reads/writes
+# files in the workspace, answer on stdout. Tool loop, permissions, and retries
+# are handled by the client.
 MCODE_BIN = os.environ.get("MCODE_BIN") or ""
 if not MCODE_BIN:
     installed = Path.home() / ".minimax-code" / "bin" / "mcode"
@@ -54,27 +53,51 @@ MINIMAX_TOOL = {
     ],
     "prompt": "stdin",
 }
-# DOCORDER_LLM 写这里的名字就选这个工具，写别的就当预设名或文件路径交给 docorder。
+# DOCORDER_LLM set to a key below selects that tool; anything else is treated
+# as a preset name or file path by docorder.
 TOOLS = {"cursor": CURSOR_TOOL, "minimax": MINIMAX_TOOL}
-# map/fanout 上的 LLM 并发。optimizer_root 必须保持 1（多线程会同时改同一份 patch 文件）。
+# LLM concurrency on map/fanout. optimizer_root must stay at 1 (threads would
+# edit the same patch file concurrently).
 MAP_PARALLELISM = int(os.environ.get("SEMANTIC_LAYER_PARALLELISM", "8"))
+
+
+def _require_path(env_name: str) -> str:
+    raw = os.environ.get(env_name, "").strip()
+    if not raw:
+        raise SystemExit(
+            f"{env_name} is required. Set it in {JOB_ROOT / '.env'} "
+            f"(e.g. {env_name}=/path/to/semantic_layer/models/hive)."
+        )
+    return str(Path(raw).expanduser().resolve())
+
+
+def _model_home() -> str:
+    return _require_path("SEMANTIC_LAYER_MODELS")
+
+
+def _incoming() -> str:
+    raw = os.environ.get("SEMANTIC_LAYER_INPUT", "").strip()
+    if raw:
+        return str(Path(raw).expanduser().resolve())
+    return str(JOB_ROOT / ".input")
 
 
 def build_root_job(root: Path | None = None) -> Job:
     output_root = JOB_ROOT / "runs" if root is None else root
-    model_home = os.environ.get("SEMANTIC_LAYER_MODELS", DEFAULT_MODEL_HOME)
-    incoming = os.environ.get("SEMANTIC_LAYER_INPUT", str(JOB_ROOT / ".input"))
+    model_home = _model_home()
+    incoming = _incoming()
     job = Job("raw_root", output_root)
 
-    # input 里的 db+table 对应 model_home/{db}/{table}.sql 和 .yml。
-    # 正文是输入原文。fingerprint.record 记下这两份文件。tag 带上绝对路径。
+    # Input db+table maps to model_home/{db}/{table}.sql and .yml.
+    # Entity body is the input payload. fingerprint.record hashes both files;
+    # tags carry absolute paths.
     job.add_operator_node(
         "source",
         "source",
         config={"directory": incoming, "model_home": model_home},
     )
 
-    # map：每个 model 一份 JSON，里面是 metric 列表。
+    # map: one JSON per model with a metrics[] list.
     job.add_operator_node(
         "librarian",
         "librarian",
@@ -82,7 +105,7 @@ def build_root_job(root: Path | None = None) -> Job:
         parallelism=MAP_PARALLELISM,
     )
 
-    # reduce：一次 LLM 调用，根据全部 model JSON 产出 raw_root 正文。
+    # reduce: one LLM call over all model JSON → raw_root body.
     job.add_operator_node(
         "taxonomist_root",
         "taxonomist_root",
@@ -94,7 +117,7 @@ def build_root_job(root: Path | None = None) -> Job:
         },
     )
 
-    # apply：共用 publish home，config.filename 写成 .staging/raw_root.csv。
+    # apply: shared publish home; config.filename → .staging/raw_root.csv.
     job.add_operator_node(
         "publish",
         "publish",
@@ -103,24 +126,26 @@ def build_root_job(root: Path | None = None) -> Job:
     )
     return job
 
+
 def build_root_refine_job(root: Path | None = None) -> Job:
     output_root = JOB_ROOT / "runs" if root is None else root
-    model_home = os.environ.get("SEMANTIC_LAYER_MODELS", DEFAULT_MODEL_HOME)
-    incoming = os.environ.get("SEMANTIC_LAYER_INPUT", str(JOB_ROOT / ".input"))
+    model_home = _model_home()
+    incoming = _incoming()
     llm = {"workspace": str(JOB_ROOT), "tool": _llm_tool()}
 
     job = Job("refine_root", output_root)
 
-    # 与 raw_root 共用 source：fingerprint.record 记下 sql 与 yml，tag 带路径。
+    # Same source as raw_root: fingerprint.record hashes sql/yml; tags carry paths.
     job.add_operator_node(
         "source",
         "source",
         config={"directory": incoming, "model_home": model_home},
     )
 
-    # map：每个 model 一次 LLM。提示词让模型按需改 .staging/raw_root_patch_log.csv。
-    # record 记下 patch 文件，depend 记下 raw_root.csv。词根表变了就重跑。
-    # 并行度为 1，避免多个 model 同时改同一份文件。上游 hash 不变且词根表 hash 不变的 model 不重跑。
+    # map: one LLM call per model. Prompt edits .staging/raw_root_patch_log.csv
+    # in place. record hashes the patch file; depend hashes raw_root.csv so a
+    # root-table change reruns. parallelism=1 avoids concurrent edits. Models
+    # whose upstream and root-table hashes are unchanged are skipped.
     job.add_operator_node(
         "optimizer_root",
         "optimizer_root",
@@ -129,8 +154,9 @@ def build_root_refine_job(root: Path | None = None) -> Job:
         config=llm,
     )
 
-    # reduce：一次 LLM，读 .staging/raw_root_patch_log.csv 和 .staging/raw_root.csv，写出 final_root 正文。
-    # 两份文件都在 fingerprint.depend 里。任一 model 的 hash 变了，或这两份文件变了，就重跑。
+    # reduce: one LLM call reads patch log + raw_root.csv → final_root body.
+    # Both files are in fingerprint.depend; any model hash change or file change
+    # triggers a rerun.
     job.add_operator_node(
         "merge_root",
         "merge_root",
@@ -138,7 +164,7 @@ def build_root_refine_job(root: Path | None = None) -> Job:
         config=llm,
     )
 
-    # apply：写成 .staging/final_root.csv，不覆盖 raw_root.csv。
+    # apply: write .staging/final_root.csv without overwriting raw_root.csv.
     job.add_operator_node(
         "publish_final",
         "publish",
@@ -147,18 +173,20 @@ def build_root_refine_job(root: Path | None = None) -> Job:
     )
     return job
 
+
 def build_root_assigner_job(root: Path | None = None) -> Job:
     output_root = JOB_ROOT / "runs" if root is None else root
-    model_home = os.environ.get("SEMANTIC_LAYER_MODELS", DEFAULT_MODEL_HOME)
-    incoming = os.environ.get("SEMANTIC_LAYER_INPUT", str(JOB_ROOT / ".input"))
+    model_home = _model_home()
+    incoming = _incoming()
     llm = {"workspace": str(JOB_ROOT), "tool": _llm_tool()}
     catalog = output_root / ".staging" / "final_root.csv"
 
     job = Job("root_assigner", output_root)
 
-    # 单独的 source。fingerprint.record 记下 sql、yml 和 final_root.csv。
-    # 词根表变了就重跑。节点名不用 source，避免写进另外两个 job 的 runs/source。
-    # config 里的 fingerprint 整份覆盖 home，所以这里要带上 sql 和 yml。
+    # Dedicated source. fingerprint.record hashes sql, yml, and final_root.csv.
+    # Root-table changes force a rerun. Node is not named "source" so it does
+    # not write into the other jobs' runs/source. A config fingerprint fully
+    # replaces the home fingerprint, so sql/yml must be listed here too.
     job.add_operator_node(
         "source_assign",
         "source",
@@ -176,8 +204,8 @@ def build_root_assigner_job(root: Path | None = None) -> Job:
         },
     )
 
-    # map：每个 model 一次 LLM。正文是该 model 的归属 JSON。
-    # final_root.csv 的 hash 在 fingerprint.depend 里，词根表变了就重跑。
+    # map: one LLM call per model; body is that model's assignment JSON.
+    # final_root.csv hash is in fingerprint.depend → root-table change reruns.
     job.add_operator_node(
         "root_assigner",
         "root_assigner",
@@ -186,10 +214,10 @@ def build_root_assigner_job(root: Path | None = None) -> Job:
         config=llm,
     )
 
-    # reduce：把每个 model 的 JSON 收成 {"models": [...]}。
+    # reduce: fold per-model JSON into {"models": [...]}.
     job.add_operator_node("reduce_assigner", "reduce_assigner", upstream="root_assigner")
 
-    # apply：写成 .staging/root_assign.json。
+    # apply: write .staging/root_assign.json.
     job.add_operator_node(
         "publish_assigner",
         "publish",
@@ -197,8 +225,9 @@ def build_root_assigner_job(root: Path | None = None) -> Job:
         config={"filename": "root_assign.json"},
     )
 
-    # fanout：按 root_id 拆开，跳过 unassigned。实体正文带上该 root 在词根表里的那一行。
-    # final_root.csv 在 fingerprint.depend 里，词根表变了即使归属 JSON 没变也重跑。
+    # fanout: split by root_id, skip unassigned. Entity body includes that
+    # root's row from the root table. final_root.csv is in fingerprint.depend,
+    # so a root-table change reruns even if assignment JSON is unchanged.
     job.add_operator_node(
         "extract_root",
         "extract_root",
@@ -206,7 +235,7 @@ def build_root_assigner_job(root: Path | None = None) -> Job:
         parallelism=MAP_PARALLELISM,
     )
 
-    # map：每个 root 一次 LLM，正文是这个 root 的 member CSV。
+    # map: one LLM call per root; body is that root's member CSV.
     job.add_operator_node(
         "taxonomist_member",
         "taxonomist_member",
@@ -215,14 +244,14 @@ def build_root_assigner_job(root: Path | None = None) -> Job:
         config=llm,
     )
 
-    # reduce：拼成一份 CSV，只留一行表头。
+    # reduce: concatenate into one CSV with a single header.
     job.add_operator_node(
         "combine_root_member",
         "combine_root_member",
         upstream="taxonomist_member",
     )
 
-    # apply：写成 .staging/root_member.csv。
+    # apply: write .staging/root_member.csv.
     job.add_operator_node(
         "publish_root_member",
         "publish",
@@ -234,8 +263,8 @@ def build_root_assigner_job(root: Path | None = None) -> Job:
 
 def build_member_attribute_job(root: Path | None = None) -> Job:
     output_root = JOB_ROOT / "runs" if root is None else root
-    model_home = os.environ.get("SEMANTIC_LAYER_MODELS", DEFAULT_MODEL_HOME)
-    incoming = os.environ.get("SEMANTIC_LAYER_INPUT", str(JOB_ROOT / ".input"))
+    model_home = _model_home()
+    incoming = _incoming()
     llm = {"workspace": str(JOB_ROOT), "tool": _llm_tool()}
     staging = output_root / ".staging"
     root_assign = staging / "root_assign.json"
@@ -243,7 +272,7 @@ def build_member_attribute_job(root: Path | None = None) -> Job:
 
     job = Job("member_attribute", output_root)
 
-    # fingerprint.record 记下 sql、yml、root_assign.json 和 root_member.csv。
+    # fingerprint.record hashes sql, yml, root_assign.json, and root_member.csv.
     job.add_operator_node(
         "source_member",
         "source_member",

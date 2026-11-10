@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -24,12 +24,12 @@
   <div class="frame">
     <p class="eyebrow">Architecture · docorder semantic_layer</p>
     <h1>refine_root</h1>
-    <p class="caption">在 raw_root 之上做增补。optimizer_root 让大模型按需改 raw_root_patch_log.csv，merge_root 把它和 raw_root.csv 合成定稿。parallelism=1，未变的 model 可以整体跳过。</p>
+    <p class="caption">Refines raw_root. optimizer_root lets the LLM edit raw_root_patch_log.csv as needed; merge_root merges it with raw_root.csv into the final table. parallelism=1; unchanged models can be skipped entirely.</p>
 
     <div class="diagram-container">
       <svg viewBox="0 0 648 552" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="refine-root-title refine-root-desc">
         <title id="refine-root-title">refine_root</title>
-        <desc id="refine-root-desc">在 raw_root 之上做增补。optimizer_root 让大模型按需改 raw_root_patch_log.csv，merge_root 把它和 raw_root.csv 合成定稿。parallelism=1，未变的 model 可以整体跳过。</desc>
+        <desc id="refine-root-desc">Refines raw_root. optimizer_root lets the LLM edit raw_root_patch_log.csv as needed; merge_root merges it with raw_root.csv into the final table. parallelism=1; unchanged models can be skipped entirely.</desc>
         <defs>
           <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#52525b"/></marker>
           <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#047857"/></marker>

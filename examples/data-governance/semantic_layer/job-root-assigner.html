@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -24,12 +24,12 @@
   <div class="frame">
     <p class="eyebrow">Architecture · docorder semantic_layer</p>
     <h1>root_assigner</h1>
-    <p class="caption">四个 job 里唯一有分叉的一个，也是节点最多的一个。reduce_assigner 之后分成两支：左边直接落盘，右边 fanout 成 14 个词根再收回 1 个。</p>
+    <p class="caption">The only forked job of the four, and the one with the most nodes. After reduce_assigner it splits: left branch publishes directly; right branch fans out by root_id and folds back to one CSV.</p>
 
     <div class="diagram-container">
       <svg viewBox="0 0 880 968" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="root-assigner-title root-assigner-desc">
         <title id="root-assigner-title">root_assigner</title>
-        <desc id="root-assigner-desc">四个 job 里唯一有分叉的一个，也是节点最多的一个。reduce_assigner 之后分成两支：左边直接落盘，右边 fanout 成 14 个词根再收回 1 个。</desc>
+        <desc id="root-assigner-desc">The only forked job of the four, and the one with the most nodes. After reduce_assigner it splits: left branch publishes directly; right branch fans out by root_id and folds back to one CSV.</desc>
         <defs>
           <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#52525b"/></marker>
           <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#047857"/></marker>
