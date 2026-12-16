@@ -1,0 +1,11 @@
+{
+  "type": "map",
+  "class": "primary:GenerateHiveModel",
+  "fingerprint": {
+    "record": {
+      "{staging}/models/hive/{schema}/{model}.sql": "",
+      "{staging}/models/hive/{schema}/{model}.yml": ""
+    }
+  },
+  "retry": { "max_attempts": 2, "backoff_seconds": 5 }
+}

@@ -1,0 +1,5 @@
+{
+  "type": "map",
+  "class": "primary:AssignMetrics",
+  "template": "lib/prompt.jinja"
+}

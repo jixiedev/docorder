@@ -2363,8 +2363,8 @@ Also, do not put credentials such as access tokens or passwords into `props.json
 | Directory | What the job does | Size |
 | --- | --- | --- |
 | `documentation/` | Renders table definitions into prompts and hands them to a model to write descriptions | The smallest one; this is what `make quality` runs |
-| `dbt_model/` | Generates dbt models (SQL and YAML) from table documentation | Medium; needs an external model tool |
-| `semantic_layer/` | Builds a root catalogue, assigns roots to models, and fills in member attributes | The most complete one, and the one this chapter covers |
+| `hive_model/` | Generates dbt models (SQL and YAML) from Hive table documentation | Medium; needs an external model tool and the data-governance repo |
+| `hive_ontology/` | Builds a root catalogue, assigns roots to models, and fills in member attributes | The most complete one, and the one this chapter covers |
 
 The code of each job is in its own `job.py`, and the operator homes live under `.op_home/`. Chapter 10 showed how to build a job from scratch; this chapter looks at a job that is already built, and that is considerably more involved than the tutorial.
 
@@ -2607,16 +2607,16 @@ The last job adds descriptions to the members of every root. Its shape is the si
 ### How to run it
 
 ```bash
-cd examples/data-governance/semantic_layer
+cd examples/data-governance/hive_ontology
 uv run python job.py                   # build the root catalogue
 uv run python job.py refine            # correct the root catalogue
 uv run python job.py assign            # assign roots to the models
 uv run python job.py member_attribute  # fill in the member attributes
 ```
 
-When the `.env` does not set `DOCORDER_HOMES`, the `.op_home` of this directory is used; point it elsewhere with `DOCORDER_HOMES="/path/to/homes"` in the `.env`. The location of the model files is given by the environment variable `SEMANTIC_LAYER_MODELS`, the input directory by `SEMANTIC_LAYER_INPUT`. The model tool is chosen with `DOCORDER_LLM`: write `cursor` or `minimax` to pick one of the tools configured in the script, write anything else and docorder treats it as a preset name or the path of a tool definition file; without it the default tool configured in the script is used.
+When the `.env` does not set `DOCORDER_HOMES`, the `.op_home` of this directory is used; point it elsewhere with `DOCORDER_HOMES="/path/to/homes"` in the `.env`. The location of the model files is given by the environment variable `HIVE_ONTOLOGY_MODELS`, the input directory by `HIVE_ONTOLOGY_INPUT`. The model tool is chosen with `DOCORDER_LLM`: write `cursor` or `minimax` to pick one of the tools configured in the script, write anything else and docorder treats it as a preset name or the path of a tool definition file; without it the default tool configured in the script is used.
 
-The `.env` of the `semantic_layer/` job already says `DOCORDER_LLM=minimax`, so MiniMax is what you get out of the box. `DOCORDER_LLM` on the command line takes precedence over the `.env`, and `cursor` switches back to the cursor preset.
+The `.env` of the `hive_ontology/` job already says `DOCORDER_LLM=minimax`, so MiniMax is what you get out of the box. `DOCORDER_LLM` on the command line takes precedence over the `.env`, and `cursor` switches back to the cursor preset.
 
 These jobs need a model tool installed on the machine and model files to read, so they are not run in CI. CI runs the smallest job, the one under `documentation/`.
 
@@ -2641,7 +2641,7 @@ MINIMAX_TOOL = {
 }
 ```
 
-The `dbt_model/` and `semantic_layer/` jobs already have this tool, so `DOCORDER_LLM=minimax` selects it.
+The `hive_ontology/` job already has this tool, so `DOCORDER_LLM=minimax` selects it.
 
 The client is looked for at `~/.minimax-code/bin/mcode` first and then on the `PATH` as `mcode`; `MCODE_BIN` points it somewhere else. There are also `MCODE_MODEL` for the model (default `minimax/MiniMax-M3.1-Flash`) and `MCODE_TIMEOUT` for the timeout of one call (default `30m`). The credential is the client's own; docorder is not part of it.
 

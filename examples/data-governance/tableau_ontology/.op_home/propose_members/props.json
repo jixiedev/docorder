@@ -1,0 +1,5 @@
+{
+  "type": "map",
+  "class": "primary:ProposeMembers",
+  "template": "lib/prompt.jinja"
+}

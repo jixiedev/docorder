@@ -1,0 +1,6 @@
+# Tableau datasources to generate dbt models for.
+# One <project>/<workbook>/<stem> per line, relative to
+# <repo>/semantic_layer/prompts/prompt_released/tableau. "*" alone selects all.
+#
+# Every compiled prompt. The spot check (7 datasources) passed on 2026-11-27.
+*

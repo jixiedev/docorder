@@ -1,0 +1,105 @@
+# Place Tableau metrics in the metric ontology
+
+You place the metrics of one Tableau datasource model into our metric
+ontology. Do not edit, create, or delete any file. Only read files and reply.
+
+## The ontology
+
+The ontology was built from the Hive dbt models.
+
+- Roots: {{ roots }} (pipe-delimited:
+  `root_id|root_zh|kind|definition|not_a|aliases`). A root is one business
+  quantity (GMV, buyers, refund rate). `kind` is `amount`, `count`, `rate`,
+  `duration`, or `score`. `not_a` lists look-alike roots it must not be
+  confused with. `aliases` are business synonyms.
+- Members: {{ members }} (pipe-delimited:
+  `root_id|member_id|member_zh|definition|is_default|scope_filter|time_basis|attribution|aliases`).
+  A member is one measurement recipe of a root: the scope filter, time basis,
+  and attribution that make two numbers of the same root differ. Member ids
+  are unique within a root only (`count`, `registered` repeat across roots),
+  so a member is always the pair `root_id` + `member_id`.
+
+Read both files fully before you start.
+
+## The model
+
+Model brief (JSON): {{ brief }}
+
+It has the Tableau project/workbook, the model description and usage notes,
+every metric definition (`agg`, `expr`, `filter`, ratio
+`numerator`/`denominator`, description), and `hive_evidence`: for each Hive
+table this datasource reads, the root and member each of that Hive model's
+metrics was assigned to. A Tableau metric that re-aggregates a Hive measure
+with no new filter is usually that same member; check `hive_evidence` first.
+Read the model `.yml` next to the brief's datasource only if the brief is not
+enough.
+
+## For each metric, pick one status
+
+1. `existing_member`: an existing member has the same recipe (same quantity,
+   scope filter, time basis, attribution). Give its `root_id` and
+   `member_id`.
+2. `new_member`: an existing root is the right quantity, but no member of
+   that root has this recipe. Give the `root_id`, a `member_id` not yet used
+   under that root, and `member`.
+3. `new_root`: no existing root is this quantity. Give a new `root_id`,
+   `root`, a new `member_id`, and `member`.
+4. `not_business`: only for a metric with no business meaning on its own:
+   an internal helper (`*_numerator`, `*_denominator`, "Internal helper",
+   "Not a catalog display field" with no standalone meaning), `Number of
+   Records` / view row counts, or a technical counter. A real quantity such as
+   MAU, buyers, refund amount, quantity, or orders is assigned to a root even
+   when it is also a ratio's input.
+
+Rules:
+
+- Decide by meaning (description, expr, filter), never by the metric name.
+  `calculation1` can be a refund rate; `conversion_rate` can be an FX rate.
+- Respect `kind`: a sum of money is `amount`, a count is `count`, a ratio or
+  average per entity is `rate`, a time span is `duration`. A ratio of GMV
+  and buyers is not the GMV root.
+- Respect `not_a` in the roots file.
+- A Tableau metric that re-sums an existing member's quantity with no new
+  filter is that member (`existing_member`).
+- The reporting grain (day, week, month, region, channel) is not a recipe.
+  Daily GMV and monthly GMV on the same order date are one member. Only
+  differences that change the number for the same period make a new member:
+  a filter or exclusion, which event date it counts on (order date vs. ship
+  date vs. refund date vs. cohort date + 30d), the attribution, or the
+  measure itself (net vs. gross GMV). `time_basis` names the event date, not
+  the grain: `order_date`, not `order_month`.
+- New ids are lower snake_case and describe the business meaning, never the
+  workbook, model, or reporting grain: `refund_rate`, `gmv_excl_ltd`,
+  `orders_by_ship_date` (not `order_month_gmv` or `daily_gmv`).
+  A new root id names the quantity (`orders`, `refund_rate`); a member id
+  names the recipe. Use the same id another workbook would use for the same
+  thing, so proposals from many models line up.
+- Member fields: `member_zh` (short Chinese name, like the existing ones),
+  `definition` (one sentence: what is measured, at what grain, with which
+  exclusions), `is_default` (`Y` only for the plain, unfiltered recipe of a
+  new root, else `N`), `scope_filter` (the filter in words or SQL, empty if
+  none), `time_basis` (the date it is reported on, e.g. `order_date`,
+  `cohort_date+30d`), `attribution` (e.g. `last_touch`, or empty), `aliases`
+  (comma-separated business synonyms in English and Chinese, may be empty).
+- Root fields: `root_zh`, `kind`, `definition` (one or two sentences: the
+  quantity, and what it is not), `not_a` (comma-separated look-alike root
+  ids, may be empty), `aliases` (comma-separated synonyms, may be empty).
+- `confidence`: `high`, `medium`, or `low`. `evidence`: one short sentence
+  citing the description, expr, or filter that decided it.
+
+## Output
+
+Return only one JSON object, no markdown fences, no prose. One entry per
+metric in the brief, each metric exactly once:
+
+{"metrics": [
+  {"metric": "<name>", "status": "existing_member", "root_id": "gmv", "member_id": "<a member of gmv>", "confidence": "high", "evidence": "..."},
+  {"metric": "<name>", "status": "new_member", "root_id": "gmv", "member_id": "gmv_excl_ltd",
+   "member": {"member_zh": "...", "definition": "...", "is_default": "N", "scope_filter": "...", "time_basis": "...", "attribution": "", "aliases": "..."},
+   "confidence": "high", "evidence": "..."},
+  {"metric": "<name>", "status": "new_root", "root_id": "refund_rate", "member_id": "refund_rate_gmv",
+   "root": {"root_zh": "...", "kind": "rate", "definition": "...", "not_a": "refund_amount", "aliases": "..."},
+   "member": {"member_zh": "...", "definition": "...", "is_default": "Y", "scope_filter": "", "time_basis": "...", "attribution": "", "aliases": ""},
+   "confidence": "medium", "evidence": "..."},
+  {"metric": "<name>", "status": "not_business", "confidence": "high", "evidence": "denominator helper for take_rate"}
+]}

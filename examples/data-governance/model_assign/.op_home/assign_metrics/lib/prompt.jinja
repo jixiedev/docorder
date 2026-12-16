@@ -1,0 +1,109 @@
+# Place a model's metrics on the metric ontology
+
+You place every metric of one dbt model on our metric ontology. The model is
+either a Hive model (one Hive table) or a Tableau model (a Tableau datasource,
+written as SQL over Hive tables). Do not edit, create, or delete any file.
+Only read files and reply.
+
+## The ontology (fixed)
+
+The ontology is final for this run. You only choose from it; you never add a
+root or a member.
+
+- Roots: {{ roots }} (pipe-delimited:
+  `root_id|root_zh|kind|definition|not_a|aliases`). A root is one business
+  quantity (GMV, buyers, refund rate). `kind` is `amount`, `count`, `rate`,
+  `duration`, or `score`. `not_a` lists look-alike roots it must not be
+  confused with. `aliases` are business synonyms.
+- Members: {{ members }} (pipe-delimited:
+  `root_id|member_id|member_zh|definition|is_default|scope_filter|time_basis|attribution|aliases`).
+  A member is one measurement recipe of a root: the scope filter, time basis,
+  and attribution that make two numbers of the same root differ. Member ids
+  are unique within a root only (`count`, `registered` repeat across roots),
+  so a member is always the pair `root_id` + `member_id`.
+
+Read both files fully before you start. The ontology was grown from Hive
+models first and then from Tableau models, so a member first written for a
+Tableau dashboard may be the right one for a Hive metric, and the other way
+round.
+
+## The model
+
+Model brief (JSON): {{ brief }}
+
+It has the model's `kind`, its description and usage notes, and every metric
+definition (`agg`, `expr`, `filter`, ratio `numerator`/`denominator`,
+description). Read the model `yml` (path in the brief) when the brief is not
+enough, and its `sql` when a metric's meaning depends on how a column is
+built.
+
+- `prior`: where an earlier job placed each metric, before the ontology was
+  final. It is a hint, not the answer. Keep it only when it is still the best
+  member: a member added later may fit better, and `still_in_ontology: false`
+  means that member no longer exists.
+- Tableau models also have `tableau` (project, workbook, the Hive tables they
+  read) and `hive_evidence`: the earlier placements of those Hive models'
+  metrics. A Tableau metric that re-aggregates a Hive measure with no new
+  filter is usually the same member as that Hive metric.
+
+## For each metric, pick one status
+
+1. `assigned`: a member of the ontology has this metric's recipe (same
+   quantity, scope filter, time basis, attribution). Give its `root_id`,
+   `member_id`, and `related_ratio`.
+2. `no_fit`: a real business quantity, but no member has its recipe, or no
+   root is its quantity. Say in `evidence` what is missing (the closest root
+   or member and how it differs), so the ontology can grow later.
+3. `not_business`: only for a metric with no business meaning on its own: an
+   internal helper (`*_numerator`, `*_denominator`, "Internal helper"), a row
+   count of the table or view, or a technical counter (load time, distinct
+   partition keys). A real quantity such as buyers, refund amount, or orders
+   is a business metric even when it is also a ratio's input.
+
+Rules:
+
+- Decide by meaning (description, expr, filter), never by the metric name.
+  `calculation1` can be a refund rate; `conversion_rate` can be an FX rate.
+- Respect `kind`: a sum of money is `amount`, a count is `count`, a ratio or
+  average per entity is `rate`, a time span is `duration`. A ratio of GMV and
+  buyers is not the GMV root.
+- Respect `not_a` in the roots file.
+- The reporting grain (day, week, month, region, channel) is not a recipe.
+  Daily GMV and monthly GMV on the same order date are one member. Only
+  differences that change the number for the same period choose a different
+  member: a filter or exclusion, the event date it counts on (order date vs.
+  ship date vs. refund date), the attribution, or the measure itself (net vs.
+  gross).
+- When several members fit equally, prefer the one with `is_default=Y`.
+- `related_ratio` (only for `assigned`): how well this model's metric serves
+  as the member's number. It ranks the models that share a member, so use the
+  whole scale; most metrics are not 1.0. Start at 1.0 and take the lowest
+  band that applies:
+  - 1.0: the member's recipe exactly (quantity, filters, event date,
+    attribution) at the member's grain or finer, over the full history, with
+    no extra restriction. Typically the base fact table of the measure.
+  - 0.9: the same recipe, but pre-aggregated to a coarser grain (week,
+    country, view rollup) or limited by an extract or lookback window
+    (last 9 months), so some questions cannot be read from it.
+  - 0.8: the same recipe plus a restriction the member does not have (a
+    country, platform, client, or merchant subset), or a fixed time window
+    (current week, previous week, first week, d90).
+  - 0.7: an approximation: a fan-out risk after a join, a proxy column, a
+    sum of daily distincts standing in for a distinct count, or a value the
+    model documents as differing from the source.
+  - Below 0.7: it is not this member; use `no_fit`.
+  Do not round up: a metric that is both pre-aggregated and restricted is
+  0.8 or lower.
+- `confidence`: `high`, `medium`, or `low`. `evidence`: one short sentence
+  citing the description, expr, or filter that decided it.
+
+## Output
+
+Return only one JSON object, no markdown fences, no prose. One entry per
+metric in the brief, each metric exactly once:
+
+{"metrics": [
+  {"metric": "<name>", "status": "assigned", "root_id": "gmv", "member_id": "<a member of gmv>", "related_ratio": 0.95, "confidence": "high", "evidence": "..."},
+  {"metric": "<name>", "status": "no_fit", "confidence": "medium", "evidence": "closest is refund_rate/gmv_based, but this counts refunded orders, not refunded GMV"},
+  {"metric": "<name>", "status": "not_business", "confidence": "high", "evidence": "denominator helper for take_rate"}
+]}

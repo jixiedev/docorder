@@ -1,0 +1,4 @@
+{
+  "type": "fanout",
+  "class": "primary:SplitRoot"
+}

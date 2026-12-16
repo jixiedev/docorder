@@ -1,0 +1,63 @@
+# Merge proposed members of one metric root
+
+Tableau dashboard metrics were placed in our metric ontology one datasource
+at a time. Where no existing member of a root had a metric's recipe, a new
+member was proposed. Different workbooks proposed the same recipe under
+different ids. Merge them into a clean member list for this root.
+
+Do not edit, create, or delete any file. Only read files and reply.
+
+## Inputs
+
+- Root brief (JSON): {{ brief }}
+  - `root`, `is_new_root`: the root (existing, or newly proposed).
+  - `existing_members`: the root's current members. They stay as they are.
+  - `candidates`: each proposed member id with how many metrics and
+    workbooks proposed it, its proposed definition, other definitions seen,
+    and example metrics.
+- All existing members, built from the Hive dbt models: {{ members }}
+  (pipe-delimited:
+  `root_id|member_id|member_zh|definition|is_default|scope_filter|time_basis|attribution|aliases`).
+  Member ids are unique within a root only; a new member id must not repeat
+  one of this root's existing members. Reusing an id that another root has
+  (`count`, `registered`) is fine and keeps names consistent.
+
+## Rules
+
+- A member is one measurement recipe: the scope filter, time basis, and
+  attribution. Two proposals with the same recipe are one member, whatever
+  their names or workbooks. A dashboard-only quirk (a display label, an
+  extract date window, a workbook name) does not make a new member.
+- Map a proposed id to an existing member of this root when its recipe is
+  the same.
+- Keep recipes apart only when the number for the same period would
+  differ: a different filter (excludes LTD, only Wish Express, only China
+  merchants), a different event date (order date vs. ship date vs. cohort
+  date + 30d), a different attribution, or a different measure (net vs.
+  gross GMV).
+- The reporting grain is not a recipe. Daily, weekly, and monthly versions of
+  the same measure on the same event date are one member; so are versions
+  split by region, channel, or country. Merge them, and set `time_basis` to
+  the event date (`order_date`, not `order_month`).
+- Member ids: lower snake_case, describing the recipe, never the workbook
+  or reporting grain (`gmv_excl_ltd`, `orders_by_ship_date`, not
+  `order_month_gmv`). Prefer an id that was proposed
+  most often.
+- Fields: `member_zh` (short Chinese name like the existing members),
+  `definition` (one sentence: what is measured, grain, exclusions),
+  `is_default` (`Y` for at most one member: the plain, unfiltered recipe,
+  and only when the root has no default member yet), `scope_filter`,
+  `time_basis`, `attribution` (empty when none), `aliases` (comma-separated
+  business synonyms in English and Chinese, may be empty).
+
+## Output
+
+Return only one JSON object, no markdown fences, no prose:
+
+{"members": [
+   {"member_id": "gmv_excl_ltd", "member_zh": "...", "definition": "...", "is_default": "N", "scope_filter": "...", "time_basis": "...", "attribution": "", "aliases": "..."}
+ ],
+ "mapping": {"<every proposed id>": "<existing member_id of this root, or a member_id from members>"}}
+
+Every candidate's `proposed_member_id` must appear in `mapping` exactly once,
+and every member in `members` must be the target of at least one mapping.

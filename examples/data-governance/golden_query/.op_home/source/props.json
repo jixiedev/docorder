@@ -1,4 +1,4 @@
 {
   "type": "source",
-  "class": "docorder.functions.impl.directory_source:DirectorySource"
+  "class": "primary:GoldenRowSource"
 }

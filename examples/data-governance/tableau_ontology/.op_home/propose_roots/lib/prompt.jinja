@@ -1,0 +1,52 @@
+# Merge proposed metric roots
+
+Tableau dashboard metrics were placed in our metric ontology one datasource
+at a time. Where no existing root fit, a new root was proposed. Different
+datasources proposed the same quantity under different ids. Merge them into a
+short, clean list of new roots.
+
+Do not edit, create, or delete any file. Only read files and reply.
+
+## Inputs
+
+- Existing roots, built from the Hive dbt models: {{ roots }} (pipe-delimited:
+  `root_id|root_zh|kind|definition|not_a|aliases`). These stay as they are.
+- Proposed roots ({{ count }} distinct ids): {{ candidates }}. Each entry has
+  the proposed id, how many metrics and workbooks proposed it, the kinds,
+  up to three proposed definitions, and example metrics with their member
+  definitions.
+
+## Rules
+
+- A root is one business quantity: GMV, orders, buyers, refund rate. Filters,
+  time windows, attribution, channels, countries, and product scopes are
+  members, not roots. `gmv_excl_ltd` and `gmv_7d` belong to a GMV root;
+  `orders_shipped` belongs to an orders root.
+- Map a proposed id to an existing root when it is that quantity (same kind).
+  Proposed ids that are the same quantity map to one new root.
+- Keep kinds apart: `amount`, `count`, `rate`, `duration`, `score`. A count of orders
+  and a sum of order value are different roots. A rate (ratio or per-entity
+  average) is its own root, never its numerator's root.
+- Keep look-alikes apart and say so in `not_a` (comma-separated root ids,
+  existing or new).
+- Root ids: lower snake_case, the quantity's plain name (`orders`,
+  `refund_rate`, `delivery_time`). Prefer an id that was proposed most often.
+- `root_zh`: short Chinese name like the existing roots. `definition`: one or
+  two sentences in English like the existing roots: the quantity, its usual
+  grain, and what it is not. `aliases`: comma-separated business synonyms in
+  English and Chinese, like the existing roots.
+- Prefer fewer, broader roots. A proposed id with one metric in one workbook
+  still needs a mapping; map it to the closest root unless it is truly a
+  different quantity.
+
+## Output
+
+Return only one JSON object, no markdown fences, no prose:
+
+{"roots": [
+   {"root_id": "orders", "root_zh": "订单数", "kind": "count", "definition": "...", "not_a": "order_value, aov", "aliases": "order count, 订单量"}
+ ],
+ "mapping": {"<every proposed id>": "<existing root_id or a root_id from roots>"}}
+
+Every proposed id must appear in `mapping` exactly once, and every root in
+`roots` must be the target of at least one mapping.

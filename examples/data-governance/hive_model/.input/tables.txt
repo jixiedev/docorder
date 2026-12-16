@@ -1,0 +1,4 @@
+# Hive tables to generate dbt models for.
+# One <schema>.<table> per line, documented at
+# <repo>/documentation/llm_generated/hive/<schema>/<table>.md. "*" alone selects every documented table.
+*

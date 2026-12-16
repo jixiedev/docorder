@@ -1,0 +1,5 @@
+{
+  "type": "map",
+  "class": "primary:WriteCase",
+  "template": "lib/prompt.jinja"
+}

@@ -2361,8 +2361,8 @@ workspace/
 | 目录 | 作业做什么 | 规模 |
 | --- | --- | --- |
 | `documentation/` | 把表定义渲染成提示词，交给大模型写说明 | 最小，`make quality` 跑的就是它 |
-| `dbt_model/` | 按表文档生成 dbt 模型（sql 与 yaml） | 中等，需要外部的大模型工具 |
-| `semantic_layer/` | 建词根表、给模型分配词根、补成员属性 | 最完整，本章讲它 |
+| `hive_model/` | 按 Hive 表文档生成 dbt 模型（sql 与 yaml） | 中等，需要外部的大模型工具和 data-governance 仓库 |
+| `hive_ontology/` | 建词根表、给模型分配词根、补成员属性 | 最完整，本章讲它 |
 
 三个作业的代码都在各自的 `job.py` 里，算子 home 放在 `.op_home/` 下。第十章讲过怎么从零搭一个作业，这里讲一个已经搭好、而且比教程复杂得多的作业。
 
@@ -2605,16 +2605,16 @@ class ExtractRoot(FanoutFunction):
 ### 怎么跑
 
 ```bash
-cd examples/data-governance/semantic_layer
+cd examples/data-governance/hive_ontology
 uv run python job.py                   # 建词根表
 uv run python job.py refine            # 修词根表
 uv run python job.py assign            # 给模型分配词根
 uv run python job.py member_attribute  # 补成员属性
 ```
 
-`.env` 里没有写 `DOCORDER_HOMES` 时，用的是本目录的 `.op_home`；要指向别处，就在 `.env` 里写 `DOCORDER_HOMES="/path/to/homes"`。模型文件的位置用环境变量 `SEMANTIC_LAYER_MODELS` 指定，输入目录用 `SEMANTIC_LAYER_INPUT`。大模型工具用 `DOCORDER_LLM` 指定：写 `cursor` 或 `minimax` 选脚本里配好的工具，写别的就当预设名或工具定义文件的路径交给 docorder；不写就用脚本里的默认工具。
+`.env` 里没有写 `DOCORDER_HOMES` 时，用的是本目录的 `.op_home`；要指向别处，就在 `.env` 里写 `DOCORDER_HOMES="/path/to/homes"`。模型文件的位置用环境变量 `HIVE_ONTOLOGY_MODELS` 指定，输入目录用 `HIVE_ONTOLOGY_INPUT`。大模型工具用 `DOCORDER_LLM` 指定：写 `cursor` 或 `minimax` 选脚本里配好的工具，写别的就当预设名或工具定义文件的路径交给 docorder；不写就用脚本里的默认工具。
 
-`semantic_layer/` 这个作业的 `.env` 里已经写了 `DOCORDER_LLM=minimax`，所以开箱即用 MiniMax。命令行上的 `DOCORDER_LLM` 优先于 `.env`，写成 `cursor` 就切回 cursor 预设。
+`hive_ontology/` 这个作业的 `.env` 里已经写了 `DOCORDER_LLM=minimax`，所以开箱即用 MiniMax。命令行上的 `DOCORDER_LLM` 优先于 `.env`，写成 `cursor` 就切回 cursor 预设。
 
 这几个作业需要本机装好大模型工具、并且有模型文件可读，因此不在 CI 中运行；CI 跑的是 `documentation/` 那个最小作业。
 
@@ -2639,7 +2639,7 @@ MINIMAX_TOOL = {
 }
 ```
 
-`dbt_model/` 和 `semantic_layer/` 两个作业都已经配好了这个工具，`DOCORDER_LLM=minimax` 即可选用。
+`hive_ontology/` 这个作业已经配好了这个工具，`DOCORDER_LLM=minimax` 即可选用。
 
 客户端默认在 `~/.minimax-code/bin/mcode`，找不到就找 `PATH` 里的 `mcode`；也可以用 `MCODE_BIN` 指到别处。另外还有 `MCODE_MODEL` 换模型（默认 `minimax/MiniMax-M3.1-Flash`）、`MCODE_TIMEOUT` 换单次调用的超时（默认 `30m`）。客户端用的凭据是它自己的，docorder 不参与。
 

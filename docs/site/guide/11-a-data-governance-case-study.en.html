@@ -90,12 +90,12 @@
 <td>The smallest one; this is what <code>make quality</code> runs</td>
 </tr>
 <tr>
-<td><code>dbt_model/</code></td>
-<td>Generates dbt models (SQL and YAML) from table documentation</td>
-<td>Medium; needs an external model tool</td>
+<td><code>hive_model/</code></td>
+<td>Generates dbt models (SQL and YAML) from Hive table documentation</td>
+<td>Medium; needs an external model tool and the data-governance repo</td>
 </tr>
 <tr>
-<td><code>semantic_layer/</code></td>
+<td><code>hive_ontology/</code></td>
 <td>Builds a root catalogue, assigns roots to models, and fills in member attributes</td>
 <td>The most complete one, and the one this chapter covers</td>
 </tr>
@@ -408,14 +408,14 @@ product_click_count|商品点击次数|count|Count of product click events, one 
 </tbody>
 </table>
 <h3 id="how-to-run-it">How to run it</h3>
-<pre><code class="language-bash">cd examples/data-governance/semantic_layer
+<pre><code class="language-bash">cd examples/data-governance/hive_ontology
 uv run python job.py                   # build the root catalogue
 uv run python job.py refine            # correct the root catalogue
 uv run python job.py assign            # assign roots to the models
 uv run python job.py member_attribute  # fill in the member attributes
 </code></pre>
-<p>When the <code>.env</code> does not set <code>DOCORDER_HOMES</code>, the <code>.op_home</code> of this directory is used; point it elsewhere with <code>DOCORDER_HOMES="/path/to/homes"</code> in the <code>.env</code>. The location of the model files is given by the environment variable <code>SEMANTIC_LAYER_MODELS</code>, the input directory by <code>SEMANTIC_LAYER_INPUT</code>. The model tool is chosen with <code>DOCORDER_LLM</code>: write <code>cursor</code> or <code>minimax</code> to pick one of the tools configured in the script, write anything else and docorder treats it as a preset name or the path of a tool definition file; without it the default tool configured in the script is used.</p>
-<p>The <code>.env</code> of the <code>semantic_layer/</code> job already says <code>DOCORDER_LLM=minimax</code>, so MiniMax is what you get out of the box. <code>DOCORDER_LLM</code> on the command line takes precedence over the <code>.env</code>, and <code>cursor</code> switches back to the cursor preset.</p>
+<p>When the <code>.env</code> does not set <code>DOCORDER_HOMES</code>, the <code>.op_home</code> of this directory is used; point it elsewhere with <code>DOCORDER_HOMES="/path/to/homes"</code> in the <code>.env</code>. The location of the model files is given by the environment variable <code>HIVE_ONTOLOGY_MODELS</code>, the input directory by <code>HIVE_ONTOLOGY_INPUT</code>. The model tool is chosen with <code>DOCORDER_LLM</code>: write <code>cursor</code> or <code>minimax</code> to pick one of the tools configured in the script, write anything else and docorder treats it as a preset name or the path of a tool definition file; without it the default tool configured in the script is used.</p>
+<p>The <code>.env</code> of the <code>hive_ontology/</code> job already says <code>DOCORDER_LLM=minimax</code>, so MiniMax is what you get out of the box. <code>DOCORDER_LLM</code> on the command line takes precedence over the <code>.env</code>, and <code>cursor</code> switches back to the cursor preset.</p>
 <p>These jobs need a model tool installed on the machine and model files to read, so they are not run in CI. CI runs the smallest job, the one under <code>documentation/</code>.</p>
 <h3 id="the-model-tool-minimax">The model tool: MiniMax</h3>
 <p>MiniMax goes through the MiniMax Code client on this machine, and it is written the same way as the <code>cursor</code> preset: one tool definition. The prompt arrives on standard input, the client reads and writes files in the working directory by itself, and it prints the answer to standard output when it is done. The tool loop, the permissions and the retries belong to the client.</p>
@@ -434,7 +434,7 @@ uv run python job.py member_attribute  # fill in the member attributes
     &quot;prompt&quot;: &quot;stdin&quot;,
 }
 </code></pre>
-<p>The <code>dbt_model/</code> and <code>semantic_layer/</code> jobs already have this tool, so <code>DOCORDER_LLM=minimax</code> selects it.</p>
+<p>The <code>hive_ontology/</code> job already has this tool, so <code>DOCORDER_LLM=minimax</code> selects it.</p>
 <p>The client is looked for at <code>~/.minimax-code/bin/mcode</code> first and then on the <code>PATH</code> as <code>mcode</code>; <code>MCODE_BIN</code> points it somewhere else. There are also <code>MCODE_MODEL</code> for the model (default <code>minimax/MiniMax-M3.1-Flash</code>) and <code>MCODE_TIMEOUT</code> for the timeout of one call (default <code>30m</code>). The credential is the client's own; docorder is not part of it.</p>
 <p>This tool has the same rights as the <code>cursor</code> preset, which is the client's own default: the model may read and write files in the working directory.</p>
       </article>

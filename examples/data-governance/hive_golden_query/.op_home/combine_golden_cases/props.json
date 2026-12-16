@@ -1,0 +1,5 @@
+{
+  "type": "reduce",
+  "class": "primary:CombineGoldenCases",
+  "output": "hive_golden_query_eval"
+}

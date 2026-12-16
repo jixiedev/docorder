@@ -90,12 +90,12 @@
 <td>最小，<code>make quality</code> 跑的就是它</td>
 </tr>
 <tr>
-<td><code>dbt_model/</code></td>
-<td>按表文档生成 dbt 模型（sql 与 yaml）</td>
-<td>中等，需要外部的大模型工具</td>
+<td><code>hive_model/</code></td>
+<td>按 Hive 表文档生成 dbt 模型（sql 与 yaml）</td>
+<td>中等，需要外部的大模型工具和 data-governance 仓库</td>
 </tr>
 <tr>
-<td><code>semantic_layer/</code></td>
+<td><code>hive_ontology/</code></td>
 <td>建词根表、给模型分配词根、补成员属性</td>
 <td>最完整，本章讲它</td>
 </tr>
@@ -408,14 +408,14 @@ product_click_count|商品点击次数|count|Count of product click events, one 
 </tbody>
 </table>
 <h3 id="怎么跑">怎么跑</h3>
-<pre><code class="language-bash">cd examples/data-governance/semantic_layer
+<pre><code class="language-bash">cd examples/data-governance/hive_ontology
 uv run python job.py                   # 建词根表
 uv run python job.py refine            # 修词根表
 uv run python job.py assign            # 给模型分配词根
 uv run python job.py member_attribute  # 补成员属性
 </code></pre>
-<p><code>.env</code> 里没有写 <code>DOCORDER_HOMES</code> 时，用的是本目录的 <code>.op_home</code>；要指向别处，就在 <code>.env</code> 里写 <code>DOCORDER_HOMES="/path/to/homes"</code>。模型文件的位置用环境变量 <code>SEMANTIC_LAYER_MODELS</code> 指定，输入目录用 <code>SEMANTIC_LAYER_INPUT</code>。大模型工具用 <code>DOCORDER_LLM</code> 指定：写 <code>cursor</code> 或 <code>minimax</code> 选脚本里配好的工具，写别的就当预设名或工具定义文件的路径交给 docorder；不写就用脚本里的默认工具。</p>
-<p><code>semantic_layer/</code> 这个作业的 <code>.env</code> 里已经写了 <code>DOCORDER_LLM=minimax</code>，所以开箱即用 MiniMax。命令行上的 <code>DOCORDER_LLM</code> 优先于 <code>.env</code>，写成 <code>cursor</code> 就切回 cursor 预设。</p>
+<p><code>.env</code> 里没有写 <code>DOCORDER_HOMES</code> 时，用的是本目录的 <code>.op_home</code>；要指向别处，就在 <code>.env</code> 里写 <code>DOCORDER_HOMES="/path/to/homes"</code>。模型文件的位置用环境变量 <code>HIVE_ONTOLOGY_MODELS</code> 指定，输入目录用 <code>HIVE_ONTOLOGY_INPUT</code>。大模型工具用 <code>DOCORDER_LLM</code> 指定：写 <code>cursor</code> 或 <code>minimax</code> 选脚本里配好的工具，写别的就当预设名或工具定义文件的路径交给 docorder；不写就用脚本里的默认工具。</p>
+<p><code>hive_ontology/</code> 这个作业的 <code>.env</code> 里已经写了 <code>DOCORDER_LLM=minimax</code>，所以开箱即用 MiniMax。命令行上的 <code>DOCORDER_LLM</code> 优先于 <code>.env</code>，写成 <code>cursor</code> 就切回 cursor 预设。</p>
 <p>这几个作业需要本机装好大模型工具、并且有模型文件可读，因此不在 CI 中运行；CI 跑的是 <code>documentation/</code> 那个最小作业。</p>
 <h3 id="大模型工具minimax">大模型工具：MiniMax</h3>
 <p>MiniMax 走本机的 MiniMax Code 客户端，写法和 <code>cursor</code> 预设一样，就是一份工具定义。提示词从标准输入进来，客户端在工作目录里自己读文件、改文件，跑完把答案打到标准输出。工具循环、权限和重试都归客户端管。</p>
@@ -434,7 +434,7 @@ uv run python job.py member_attribute  # 补成员属性
     &quot;prompt&quot;: &quot;stdin&quot;,
 }
 </code></pre>
-<p><code>dbt_model/</code> 和 <code>semantic_layer/</code> 两个作业都已经配好了这个工具，<code>DOCORDER_LLM=minimax</code> 即可选用。</p>
+<p><code>hive_ontology/</code> 这个作业已经配好了这个工具，<code>DOCORDER_LLM=minimax</code> 即可选用。</p>
 <p>客户端默认在 <code>~/.minimax-code/bin/mcode</code>，找不到就找 <code>PATH</code> 里的 <code>mcode</code>；也可以用 <code>MCODE_BIN</code> 指到别处。另外还有 <code>MCODE_MODEL</code> 换模型（默认 <code>minimax/MiniMax-M3.1-Flash</code>）、<code>MCODE_TIMEOUT</code> 换单次调用的超时（默认 <code>30m</code>）。客户端用的凭据是它自己的，docorder 不参与。</p>
 <p>这个工具的权限和 <code>cursor</code> 预设一样，是客户端默认的那一套：模型能在工作目录里读写文件。</p>
       </article>

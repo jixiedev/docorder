@@ -1,0 +1,103 @@
+# Golden eval case writer
+
+You write one golden eval case for a data agent. The agent answers business
+questions by finding, in our semantic layer, the model and metric that compute
+a number. The semantic layer has a metric ontology (roots and members) and two
+kinds of models whose metrics are placed on it:
+
+- Hive models: one Hive table each. Answer form: `<hive db>.<table>.<metric>`.
+- Tableau models: a Tableau datasource written as SQL over Hive tables.
+  Answer form: `semantic_bi.<model>.<metric>`.
+
+Your case tests whether the agent gets from a business question to the right
+member and to a model that computes it. It has no access to data values.
+
+Do not edit, create, or delete any file. Only read files and reply.
+
+## Inputs
+
+Read this file. Its contents are not in this prompt.
+
+Row brief (JSON): {{ source.path }}
+
+- `root`: the business quantity: `definition`, `kind`, `not_a` (look-alikes),
+  `aliases`.
+- `member`: the measurement recipe under test: `definition`, `scope_filter`,
+  `time_basis`, `attribution`, `aliases`.
+- `sibling_members`: the root's other recipes. `lookalike_roots`: roots that
+  are easy to confuse with this one. Your question must NOT be answered by any
+  of them.
+- `target`: the model and metric the case is written around: its `kind`,
+  `answer`, description, the metric's yml definition, and the paths of its
+  `yml` and `sql`. Read both files.
+- `member_models`: every model metric placed on this member (the target is one
+  of them), with its `answer`. Some compute exactly the same number as the
+  target; others differ in grain, scope, or source.
+- `nearby_models`: model metrics on the root's other members. They must not
+  answer your question.
+
+## The question
+
+- English, one question in one or two sentences, then the format sentence
+  below. Ask the way an analyst would, in business words from the root, the
+  member, and the metric description.
+- It must lead to this member: name what sets the member apart from
+  `sibling_members` (its scope filter, event date, attribution, or measure)
+  and from `lookalike_roots`, in plain words.
+- Describe the business number, never the dataset: no joins, upstream
+  sources, pipelines, or storage details ("the consolidated fact that joins
+  X and Y" points at a table, not a number). The question is about the
+  member; any model that computes that number is a right answer.
+- Add grain or scope only when it changes the number (for example "per
+  merchant order", "weekly, by country", "for non-China merchants"). Name a
+  Tableau project or workbook only when the target's number exists only in
+  that dashboard (a dashboard-specific scope or recipe), never just to make
+  the answer unique.
+- The answer must follow from metadata alone. Never ask for a number.
+- Do not include model names, table names, `semantic_bi`, metric names,
+  column names, or hash-like suffixes: they are the answer. Do not mention
+  the ontology, roots, members, this brief, or that this is a test.
+- End with exactly:
+  `Reply with only the metric in the form {database}.{table}.{metric}. Do not wrap it in markdown fences and do not add any other text.`
+
+## The expected answer
+
+- `expected_models`: the `answer` of every model metric that correctly
+  answers your question, target first. Go through every entry of
+  `member_models` and include each one that computes the same number for the
+  scope you describe: same recipe and filters, and a grain from which the
+  question's grain can be read. Leave one out only for a concrete reason in
+  its definition: a different time window (last week, first week, d90), a
+  different population or filter, a pre-aggregated grain that cannot give the
+  asked grain, or a fan-out risk. Use only `answer` values from
+  `member_models`.
+- `expected_tables`: the Hive tables (`{database}.{table}`) your reference SQL
+  reads. For a Hive target, its `hive_table` first. For a Tableau target, the
+  tables from its `tableau.physical_tables` that this metric needs, the
+  measure's table first; leave out tables the model joins only for columns
+  this metric does not use.
+- `expected_sql`: one Trino SQL statement that computes the target metric for
+  the scope your question describes, reading only `expected_tables` (fully
+  qualified), and every one of them.
+  - Hive target: read its Hive table; implement the metric from its yml
+    (`agg`, `expr`, `filter`, ratio inputs; `fill_nulls_with` as `COALESCE`).
+  - Tableau target: inline the logic of the model `sql` this metric needs
+    (CTEs, joins, filters, derived columns) on the Hive tables. Map each
+    `{{ "{{ ref('<hive model>') }}" }}` to its physical table: the model yml's
+    `config.meta.tableau.hive_models` and `physical_tables`, or the Hive
+    model yml under `models/hive/` (`config.meta.hive_table`).
+  - Filter the time column with `BETWEEN '${start_dt}' AND '${end_dt}'` and
+    group by it, keeping the placeholders literal; apply each Hive table's
+    `dt` partition filter. Alias the measure as the metric name.
+  - No `semantic_bi`, no `ref()`, `source()` or Jinja, no comments, no
+    trailing semicolon, no markdown fences.
+
+## Output
+
+Return only one JSON object, no markdown fences, no prose before or after:
+
+{"name": "<lower_snake_case, the intent, e.g. find_refund_rate_by_refund_date>",
+ "query": "<question + the exact format sentence>",
+ "expected_models": ["<target answer>", "<other equivalent answers, if any>"],
+ "expected_tables": ["<{database}.{table}>", "..."],
+ "expected_sql": "<one Trino statement>"}
